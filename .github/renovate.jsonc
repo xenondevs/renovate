@@ -1,15 +1,16 @@
 {
     "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-    "timezone": "Europe/Berlin",
+    "extends": [
+        "local>xenondevs/renovate",
+        "customManagers:dockerfileVersions",
+        "customManagers:githubActionsVersions"
+    ],
     // first of each month
     "schedule": "* * 1 * *",
-    "enabledManagers": ["github-actions"],
     "packageRules": [
-        { "groupName": "renovate", "matchManagers": ["github-actions"] },
         {
-            "matchPackageNames": ["renovate/renovate"],
-            "minimumReleaseAge": "7 days",
-            "internalChecksFilter": "strict"
+            "matchFileNames": ["Dockerfile"],
+            "groupName": "renovate image"
         }
     ]
 }

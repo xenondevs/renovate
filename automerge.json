@@ -1,0 +1,11 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Opt-in auto-merge, use with `local>xenondevs/renovate:automerge`. Only for repos with a ruleset that requires CI, otherwise GitHub merges at once",
+  "automerge": true,
+  "platformAutomerge": true,
+  "automergeType": "pr",
+  "packageRules": [
+    { "matchUpdateTypes": ["major"], "automerge": false },
+    { "matchUpdateTypes": ["lockFileMaintenance"], "automerge": false }
+  ]
+}
