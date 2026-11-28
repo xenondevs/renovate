@@ -14,7 +14,5 @@ module.exports = {
         '^run-signed \\.renovate/[A-Za-z0-9._-]+\\.(sh|nu)( [A-Za-z0-9._-]+)*$',
     ],
     allowedUnsafeExecutions: [],
-    repositoryCache: 'enabled',
-    cacheDir: '/cache',
     dockerMaxPages: 10,
 };

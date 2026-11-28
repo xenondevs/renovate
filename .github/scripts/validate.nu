@@ -1,4 +1,3 @@
-const MESSAGE = "chore(deps): regenerate gradle verification metadata"
 const VERIFICATION = "gradle/verification-metadata.xml"
 const WRAPPER = "gradle/wrapper/gradle-wrapper.properties"
 const DISTRIBUTION = '^https://services\.gradle\.org/distributions/gradle-[0-9A-Za-z.\-]+-(?:bin|all)\.zip$'
@@ -93,11 +92,11 @@ def wrapper-with-checksum []: string -> string {
     $properties | str replace --regex '(?m)^distributionSha256Sum=.*$' $"distributionSha256Sum=($checksum)"
 }
 
-# Validate a regenerated verification-metadata.xml and write the commit + mark-ready gql payloads.
+# Validate a regenerated verification-metadata.xml and write ONLY the validated file additions.
 #
 # The regenerated file comes from a job that ran the target repo's build, so it is untrusted input. The wrapper
-# checksum and draft PR id are not taken from that job at all. They are fetched here and the job that holds the
-# write token only sends what this writes.
+# checksum is fetched directly from Gradle here, and the commit job constructs the GraphQL mutations itself from
+# trusted matrix inputs.
 def main [repo: string, branch: string, sha: string, regenerated: path, payload: path] {
     let fetch = {|path|
         let result = gh api -H "Accept: application/vnd.github.raw" $"repos/($repo)/contents/($path)?ref=($sha)" | complete # trailing newline
@@ -122,43 +121,11 @@ def main [repo: string, branch: string, sha: string, regenerated: path, payload:
         | where {|pair| $pair.0.contents != $pair.1 }
         | each {|pair| {path: $pair.0.path, contents: ($pair.0.contents | encode base64)} }
 
-    let commit_payload = if ($additions | is-empty) {
+    if ($additions | is-empty) {
         print "nothing to commit"
-        null
     } else {
-        print $"commit request written for ($additions.path | str join ', ')"
-        {
-            query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }"
-            variables: {
-                input: {
-                    branch: {repositoryNameWithOwner: $repo, branchName: $branch}
-                    message: {headline: $MESSAGE}
-                    # refuses the commit if the branch moved since it was regenerated
-                    expectedHeadOid: $sha
-                    fileChanges: {additions: $additions}
-                }
-            }
-        }
+        print $"validated additions for ($additions.path | str join ', ')"
     }
 
-    let draft_pr_id = gh pr list --repo $repo --head $branch --state open --json id,isDraft
-        | from json
-        | where isDraft
-        | get -o 0.id
-
-    let ready_payload = if $draft_pr_id == null {
-        null
-    } else {
-        print $"mark-ready request written for ($draft_pr_id)"
-        {
-            query: "mutation($input: MarkPullRequestReadyForReviewInput!) { markPullRequestReadyForReview(input: $input) { pullRequest { isDraft } } }"
-            variables: {
-                input: {
-                    pullRequestId: $draft_pr_id
-                }
-            }
-        }
-    }
-
-    {commit: $commit_payload, ready: $ready_payload} | to json | save --force $payload
+    {additions: $additions} | to json | save --force $payload
 }

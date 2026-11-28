@@ -50,16 +50,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: docker build --quiet --secret id=gh,env=GH_TOKEN --tag renovate-local .
 
-      - name: Cache key
-        id: key
-        run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/cache/restore@v6.1.0
-        with:
-          path: .cache/renovate
-          key: renovate-${{ steps.key.outputs.day }}
-          restore-keys: renovate-
-
       - uses: actions/create-github-app-token@v3.3.0
         id: token
         with:
@@ -67,13 +57,14 @@ jobs:
           private-key: ${{ secrets.RENOVATE_PRIVATE_KEY }}
           owner: xenondevs
 
+      # Intentionally no actions/cache here: regenerate runs untrusted target Gradle builds in the
+      # same default-branch cache scope, so sharing a cache with this token-holding job would allow
+      # cache poisoning.
       - name: Renovate
         env:
           RENOVATE_TOKEN: ${{ steps.token.outputs.token }}
           REPOSITORIES: ${{ steps.scope.outputs.repositories }}
         run: |
-          mkdir -p .cache/renovate
-          sudo chown -R 12021:0 .cache/renovate
           scope=()
           if [ -n "$REPOSITORIES" ]; then
             scope=(-e RENOVATE_AUTODISCOVER=false -e RENOVATE_REPOSITORIES="$REPOSITORIES")
@@ -84,18 +75,7 @@ jobs:
             -e LOG_LEVEL=info \
             "${scope[@]}" \
             -v "$PWD/config.js:/config/config.js:ro" \
-            -v "$PWD/.cache/renovate:/cache" \
             renovate-local
-
-      - name: Make cache readable
-        if: ${{ !cancelled() }}
-        run: sudo chmod -R a+rX .cache/renovate
-
-      - uses: actions/cache/save@v6.1.0
-        if: ${{ !cancelled() }}
-        with:
-          path: .cache/renovate
-          key: renovate-${{ steps.key.outputs.day }}
 
   # diff. job to prevent untrusted code from having any tokens in its env
   discover:
@@ -239,11 +219,12 @@ jobs:
         with:
           name: commit-${{ strategy.job-index }}
           path: payload.json
+          overwrite: false
           if-no-files-found: error
 
   commit:
     needs: [discover, validate]
-    if: ${{ !cancelled() && needs.discover.result == 'success' && needs.discover.outputs.branches != '[]' }}
+    if: ${{ !cancelled() && needs.discover.result == 'success' && needs.validate.result == 'success' && needs.discover.outputs.branches != '[]' }}
     strategy:
       fail-fast: false
       matrix:
@@ -272,12 +253,59 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
+          REPO: ${{ matrix.repo }}
+          BRANCH: ${{ matrix.branch }}
+          SHA: ${{ matrix.sha }}
         run: |
-          if jq -e '.commit != null' payload.json > /dev/null; then
-            jq '.commit' payload.json | gh api graphql --input - --jq '.data.createCommitOnBranch.commit.oid'
+          set -euo pipefail
+
+          # Enforce trusted target bounds before issuing any write API calls
+          [[ "$REPO" =~ ^xenondevs/[A-Za-z0-9._-]+$ ]] || { echo "::error::invalid repo $REPO"; exit 1; }
+          [[ "$BRANCH" =~ ^renovate/[A-Za-z0-9._/-]+$ ]] || { echo "::error::refusing non-renovate branch $BRANCH"; exit 1; }
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::invalid sha $SHA"; exit 1; }
+
+          # Validate payload schema: only allow exact verification/wrapper file additions
+          jq -e '
+            type == "object"
+            and (keys == ["additions"])
+            and (.additions | type == "array")
+            and all(.additions[];
+              type == "object"
+              and (keys | sort == ["contents", "path"])
+              and (.path == "gradle/verification-metadata.xml" or .path == "gradle/wrapper/gradle-wrapper.properties")
+              and (.contents | type == "string" and test("^[A-Za-z0-9+/=\\n]+$"))
+            )
+          ' payload.json > /dev/null
+
+          if jq -e '(.additions | length) > 0' payload.json > /dev/null; then
+            jq -n \
+              --arg repo "$REPO" \
+              --arg branch "$BRANCH" \
+              --arg sha "$SHA" \
+              --slurpfile data payload.json \
+              '{
+                query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
+                variables: {
+                  input: {
+                    branch: { repositoryNameWithOwner: $repo, branchName: $branch },
+                    message: { headline: "chore(deps): regenerate gradle verification metadata" },
+                    expectedHeadOid: $sha,
+                    fileChanges: { additions: $data[0].additions }
+                  }
+                }
+              }' \
+              | gh api graphql --input - --jq '.data.createCommitOnBranch.commit.oid'
           else
             echo "nothing to commit"
           fi
-          if jq -e '.ready != null' payload.json > /dev/null; then
-            jq '.ready' payload.json | gh api graphql --input - --jq '.data.markPullRequestReadyForReview.pullRequest.isDraft'
+
+          pr_id="$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json id,isDraft --jq '.[] | select(.isDraft) | .id' | head -n 1)"
+          if [ -n "$pr_id" ]; then
+            jq -n \
+              --arg id "$pr_id" \
+              '{
+                query: "mutation($input: MarkPullRequestReadyForReviewInput!) { markPullRequestReadyForReview(input: $input) { pullRequest { isDraft } } }",
+                variables: { input: { pullRequestId: $id } }
+              }' \
+              | gh api graphql --input - --jq '.data.markPullRequestReadyForReview.pullRequest.isDraft'
           fi
