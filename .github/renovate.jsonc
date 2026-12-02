@@ -11,6 +11,12 @@
         {
             "matchFileNames": ["Dockerfile"],
             "groupName": "renovate image"
+        },
+        {
+            "description": "Base image has to ship hashes of new versions",
+            "matchFileNames": ["Dockerfile"],
+            "matchPackageNames": ["cli/cli", "jdx/mise", "rust"],
+            "minimumReleaseAge": "14 days"
         }
     ]
 }
