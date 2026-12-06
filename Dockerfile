@@ -30,7 +30,8 @@ RUN --mount=type=bind,source=mise.toml,target=/tmp/nu/mise.toml \
     && rm -rf /tmp/mise-data /root/.cache/mise /root/.local/state/mise
 
 RUN mkdir -m 0755 -p /etc/renovate/keys
-COPY --chmod=0755 scripts/run-signed /usr/local/bin/run-signed
+COPY --chmod=0755 scripts/run-signed.sh /usr/local/bin/run-signed
+COPY --chmod=0755 scripts/setup-nix-hash.nu /usr/local/bin/setup-nix-hash
 COPY --chmod=0644 keys/ /etc/renovate/keys/
 
 USER 12021

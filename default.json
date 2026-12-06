@@ -26,9 +26,71 @@
       ],
       "datasourceTemplate": "github-release-attachments",
       "depNameTemplate": "jdx/mise"
+    },
+    {
+      "description": "ByteZ1337/setup-nix pins (lix), sha256 updated by setup-nix-hash",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/(^|/)\\.github/workflows/[^/]+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "uses: ByteZ1337/setup-nix@\\S+\\s+(#.*\\s+)?with:\\s+implementation: lix\\s+version: ['\"]?(?<currentValue>\\d+\\.\\d+\\.\\d+)['\"]?"
+      ],
+      "datasourceTemplate": "forgejo-tags",
+      "registryUrlTemplate": "https://git.lix.systems",
+      "depNameTemplate": "lix-project/lix"
+    },
+    {
+      "description": "ByteZ1337/setup-nix pins (nix), sha256 updated by setup-nix-hash",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/(^|/)\\.github/workflows/[^/]+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "uses: ByteZ1337/setup-nix@\\S+\\s+(#.*\\s+)?with:\\s+implementation: nix\\s+version: ['\"]?(?<currentValue>\\d+\\.\\d+\\.\\d+)['\"]?"
+      ],
+      "datasourceTemplate": "github-tags",
+      "depNameTemplate": "NixOS/nix"
     }
   ],
   "packageRules": [
+    {
+      "description": "Tags only so minimumReleaseAge uses the commit date, spoofable so no automerge",
+      "matchDepNames": [
+        "lix-project/lix",
+        "NixOS/nix"
+      ],
+      "semanticCommitScope": "ci",
+      "automerge": false
+    },
+    {
+      "matchDepNames": [
+        "lix-project/lix"
+      ],
+      "postUpgradeTasks": {
+        "commands": [
+          "setup-nix-hash lix {{{newVersion}}}"
+        ],
+        "fileFilters": [
+          ".github/workflows/*.yml",
+          ".github/workflows/*.yaml"
+        ]
+      }
+    },
+    {
+      "matchDepNames": [
+        "NixOS/nix"
+      ],
+      "postUpgradeTasks": {
+        "commands": [
+          "setup-nix-hash nix {{{newVersion}}}"
+        ],
+        "fileFilters": [
+          ".github/workflows/*.yml",
+          ".github/workflows/*.yaml"
+        ]
+      }
+    },
     {
       "matchManagers": [
         "github-actions"

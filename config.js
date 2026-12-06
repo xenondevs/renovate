@@ -9,9 +9,11 @@ module.exports = {
     platformCommit: 'enabled',
     // no runtime tool downloads
     binarySource: 'global',
-    // GPG-verified repo scripts via run-signed
     allowedCommands: [
+        // GPG-verified repo scripts via run-signed
         '^run-signed \\.renovate/[A-Za-z0-9._-]+\\.(sh|nu)( [A-Za-z0-9._-]+)*$',
+        // bundled script that pins ByteZ1337/setup-nix tarball hashes
+        '^setup-nix-hash (lix|nix) [0-9]+\\.[0-9]+\\.[0-9]+$',
     ],
     allowedUnsafeExecutions: [],
     dockerMaxPages: 10,
