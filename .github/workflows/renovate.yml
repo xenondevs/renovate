@@ -92,18 +92,15 @@ jobs:
           persist-credentials: false
           sparse-checkout: .github
 
-      - uses: ByteZ1337/setup-mise@v1.0.0
+      - uses: ByteZ1337/setup-nix@v1.0.0
         with:
-          version: v2026.11.14
-          sha256: fdf945a962cd4a3217f8f6bc8d6bbbbd1c600d0b252cbd05f87652887e020baa
+          implementation: lix
+          version: 2.96.0
+          sha256: 209d955d6abeeeb0e858687b6cafe9a869186ca1de205a5e1c30f70bb2030d82
 
       - name: Install Nushell
         shell: bash
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          MISE_SAFE=1 mise install --locked aqua:nushell/nushell
-          dirname "$(MISE_SAFE=1 mise which nu)" >> "$GITHUB_PATH"
+        run: echo "$(nix build --no-link --print-out-paths .#nushell)/bin" >> "$GITHUB_PATH"
 
       - id: list
         shell: bash
@@ -128,17 +125,17 @@ jobs:
           ref: ${{ matrix.sha }}
           persist-credentials: false
 
-      - uses: ByteZ1337/setup-mise@v1.0.0
+      - uses: ByteZ1337/setup-nix@v1.0.0
         with:
-          version: v2026.11.14
-          sha256: fdf945a962cd4a3217f8f6bc8d6bbbbd1c600d0b252cbd05f87652887e020baa
+          implementation: lix
+          version: 2.96.0
+          sha256: 209d955d6abeeeb0e858687b6cafe9a869186ca1de205a5e1c30f70bb2030d82
 
       - name: Install Java
         shell: bash
         run: |
-          mise trust
-          mise install --locked java
-          java_home="$(mise where java)"
+          nix build --no-link .#tools.jdk
+          java_home="$(nix eval --raw .#tools.jdk.home)"
           echo "JAVA_HOME=$java_home" >> "$GITHUB_ENV"
           echo "$java_home/bin" >> "$GITHUB_PATH"
 
@@ -193,18 +190,15 @@ jobs:
           name: regenerated-${{ strategy.job-index }}
           path: regenerated
 
-      - uses: ByteZ1337/setup-mise@v1.0.0
+      - uses: ByteZ1337/setup-nix@v1.0.0
         with:
-          version: v2026.11.14
-          sha256: fdf945a962cd4a3217f8f6bc8d6bbbbd1c600d0b252cbd05f87652887e020baa
+          implementation: lix
+          version: 2.96.0
+          sha256: 209d955d6abeeeb0e858687b6cafe9a869186ca1de205a5e1c30f70bb2030d82
 
       - name: Install Nushell
         shell: bash
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          MISE_SAFE=1 mise install --locked aqua:nushell/nushell
-          dirname "$(MISE_SAFE=1 mise which nu)" >> "$GITHUB_PATH"
+        run: echo "$(nix build --no-link --print-out-paths .#nushell)/bin" >> "$GITHUB_PATH"
 
       - name: Validate
         shell: bash

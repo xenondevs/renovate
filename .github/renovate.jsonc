@@ -7,7 +7,16 @@
     ],
     // first of each month
     "schedule": "* * 1 * *",
+    "nix": {
+        "lockFileMaintenance": {
+            "enabled": true
+        }
+    },
     "packageRules": [
+        {
+            "matchManagers": ["nix"],
+            "semanticCommitScope": "nix"
+        },
         {
             "matchFileNames": ["Dockerfile"],
             "groupName": "renovate image"

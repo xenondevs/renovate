@@ -37,6 +37,17 @@ jobs:
           docker run --rm -v "$PWD:/repo:ro" -w /repo --entrypoint nu renovate-local
           --no-config-file -c 'use .github/scripts/discover.nu; use .github/scripts/validate.nu; use relay/deploy.nu; use scripts/setup-nix-hash.nu'
 
+      - uses: ByteZ1337/setup-nix@v1.0.0
+        with:
+          implementation: lix
+          version: 2.96.0
+          sha256: 209d955d6abeeeb0e858687b6cafe9a869186ca1de205a5e1c30f70bb2030d82
+
+      - name: Check scripts (flake nu)
+        run: >
+          nix develop --command nu
+          --no-config-file -c 'use .github/scripts/discover.nu; use .github/scripts/validate.nu; use relay/deploy.nu; use scripts/setup-nix-hash.nu'
+
       - name: Check relay syntax
         run: docker run --rm -v "$PWD:/repo:ro" -w /repo --entrypoint node renovate-local --check relay/src/index.js
 
