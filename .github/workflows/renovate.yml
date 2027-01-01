@@ -50,7 +50,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: docker build --quiet --secret id=gh,env=GH_TOKEN --tag renovate-local .
 
-      - uses: actions/create-github-app-token@v3.3.0
+      - uses: actions/create-github-app-token@v3.5.0
         id: token
         with:
           client-id: ${{ vars.RENOVATE_CLIENT_ID }}
@@ -139,7 +139,7 @@ jobs:
           echo "JAVA_HOME=$java_home" >> "$GITHUB_ENV"
           echo "$java_home/bin" >> "$GITHUB_PATH"
 
-      - uses: gradle/actions/setup-gradle@v6.4.1
+      - uses: gradle/actions/setup-gradle@v6.5.0
         with:
           cache-disabled: true
           validate-wrappers: true
@@ -233,7 +233,7 @@ jobs:
         with:
           name: commit-${{ strategy.job-index }}
 
-      - uses: actions/create-github-app-token@v3.3.0
+      - uses: actions/create-github-app-token@v3.5.0
         id: token
         with:
           client-id: ${{ vars.RENOVATE_CLIENT_ID }}
